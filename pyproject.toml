@@ -212,6 +212,36 @@ module = ["docker.*", "asyncpg.*"]
 ignore_missing_imports = true
 
 
+# `factory_boy` ships a `py.typed` marker, but it is only half true, and the two
+# halves need different answers.
+#
+# Its `__init__.py` re-exports every public name with bare `from .base import
+# (...)` and declares no `__all__`. `strict = true` implies
+# `no_implicit_reexport`, which makes that invisible to an importer: under it
+# `factory.Factory` is "not defined" and every `factory.LazyFunction` is an
+# unexported attribute. That is a packaging detail of the dependency, not
+# anything about this repository, so `implicit_reexport` is restored for the
+# package itself. Nothing about the *use* of those names is relaxed — the
+# generic parameter below is checked because of this, not in spite of it.
+[[tool.mypy.overrides]]
+module = ["factory.*"]
+implicit_reexport = true
+
+# The other half: `Factory` is a real generic (`Factory[User]` below is checked,
+# and a declaration whose model disagrees is an error), but the declaration
+# constructors — `LazyFunction`, `Sequence`, `Trait` — carry no annotations at
+# all, so under `disallow_untyped_calls` every one of the 22 field declarations
+# in `tests/factories.py` is an error for being written the only way the library
+# offers. Relaxed for that one module, exactly as `locustfile` above, and for
+# the same reason: the untypedness is the dependency's. Every annotation in the
+# file is still checked, and `Factory[User]`/`Factory[RefreshToken]` now tie
+# each factory to the model it builds, which is strictly more than the file
+# said before.
+[[tool.mypy.overrides]]
+module = ["tests.factories"]
+disallow_untyped_calls = false
+
+
 # `locust` ships a `py.typed` marker, so this override does nothing at all when
 # the `loadtest` dependency group is installed — mypy checks `loadtest/` against
 # locust's real types and that is the point. It is here for the environment

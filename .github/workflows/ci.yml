@@ -91,17 +91,25 @@ jobs:
       - name: Install dependencies
         run: uv sync --all-extras --dev --frozen
 
-      # scripts/ is included because smoke_start.py is a build gate, not a
-      # scratch file — a type error there would fail the test job with a
-      # traceback that looks like an application bug.
-      # `loadtest/` is checked here although this job does not install the
-      # `loadtest` dependency group: `locust` ships a `py.typed` marker, and the
-      # override in pyproject.toml makes its symbols `Any` when the package is
-      # absent rather than failing the run. The locustfile is a build gate's
-      # input, so a type error in it should fail here and not an hour later in
-      # the `load` job.
+      # `.` — the whole tree — rather than a list of directories, which is
+      # what `CLAUDE.md` has always told an agent to run locally. The two
+      # drifted apart for weeks: the narrow form here was green while the wider
+      # form was red with 100 errors, every one of them in `tests/`, because
+      # nothing a merge depended on ever ran it. Checking the same thing in both
+      # places is the whole point; a directory list here is how it rots again.
+      #
+      # What `.` adds over the old list is `tests/` and `alembic/`. `mutants/`
+      # is excluded in pyproject.toml (mutmut's working copy is a second `src/`
+      # package, which mypy would see as a duplicate module), and `loadtest/` is
+      # still covered: `locust` ships a `py.typed` marker, and the override in
+      # pyproject.toml makes its symbols `Any` when the package is absent —
+      # this job does not install that dependency group — rather than failing
+      # the run. `scripts/` is covered for the same reason it always was:
+      # smoke_start.py is a build gate, not a scratch file, and a type error
+      # there would fail the test job with a traceback that looks like an
+      # application bug.
       - name: Run mypy
-        run: uv run mypy src/ scripts/ loadtest/
+        run: uv run mypy .
 
   test:
     name: Test

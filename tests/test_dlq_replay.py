@@ -9,6 +9,7 @@ healthy while it burns a full ladder of latency per lap.
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
+from typing import Literal
 
 import pytest
 
@@ -52,7 +53,12 @@ def an_envelope(**overrides: object) -> DeadLetterEnvelope:
 
 def a_dead_letter(
     *,
-    envelope: DeadLetterEnvelope | None = None,
+    # `False` is a third state, distinct from `None`: `None` means "build the
+    # default envelope", `False` means "attach no envelope headers at all",
+    # which is what `TestWhatCannotBePutBack` needs. It was reachable only
+    # through a silenced call before; typing it is what lets the `is not False`
+    # branch below mean something to the checker.
+    envelope: DeadLetterEnvelope | Literal[False] | None = None,
     key: str | None = "customer-7",
     value: bytes | None = b'{"id":1}',
     extra: Headers = (),
@@ -164,7 +170,7 @@ class TestWhatCannotBePutBack:
         publisher = RecordingPublisher()
 
         with pytest.raises(ReplayNotPossibleError, match="no dead-letter envelope"):
-            await a_replayer(publisher).replay(a_dead_letter(envelope=False))  # type: ignore[arg-type]
+            await a_replayer(publisher).replay(a_dead_letter(envelope=False))
 
         assert publisher.published == []
 
@@ -250,7 +256,7 @@ class TestTheDrainHandler:
         ones that can be saved."""
         publisher = RecordingPublisher()
 
-        await replay_handler(a_replayer(publisher))(a_dead_letter(envelope=False))  # type: ignore[arg-type]
+        await replay_handler(a_replayer(publisher))(a_dead_letter(envelope=False))
 
         assert publisher.published == []
 

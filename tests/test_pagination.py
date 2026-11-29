@@ -148,7 +148,8 @@ def test_build_page_cursor_points_to_last_included_item() -> None:
 
 
 def test_build_page_empty_input() -> None:
-    page = build_page([], limit=10, get_cursor=_cursor)
+    rows: list[Item] = []
+    page = build_page(rows, limit=10, get_cursor=_cursor)
     assert page.items == ()
     assert page.has_more is False
     assert page.next_cursor is None

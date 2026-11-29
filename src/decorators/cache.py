@@ -236,6 +236,13 @@ class _CacheAPI[**P, R]:
     `functools.update_wrapper` treat an instance as the wrapper it is.
     """
 
+    # Set on the instance by `functools.update_wrapper` in `__init__`. Declared
+    # here so the metadata contract described below is visible to a type
+    # checker and to callers, rather than holding only at runtime.
+    __name__: str
+    __qualname__: str
+    __wrapped__: Callable[..., Any]
+
     def __init__(
         self,
         func: Callable[..., Any],

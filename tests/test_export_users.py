@@ -19,6 +19,7 @@ from unittest.mock import AsyncMock
 import pytest
 from fastapi import Depends
 from httpx import ASGITransport, AsyncClient
+from starlette.types import Message
 
 from src.auth.dependencies import get_current_user
 from src.config import settings
@@ -244,7 +245,7 @@ class TestTheStream:
         source.records = [_record(i) for i in range(2000)]
         sent: list[bytes] = []
 
-        async def send(message: dict[str, Any]) -> None:
+        async def send(message: Message) -> None:
             if message["type"] == "http.response.body" and message.get("body"):
                 sent.append(message["body"])
 

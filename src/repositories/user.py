@@ -1,5 +1,5 @@
 import uuid
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 
 from sqlalchemy import and_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -43,8 +43,15 @@ class UserRepository(BaseRepository[User]):
         *,
         batch_size: int,
         active_only: bool,
-    ) -> AsyncIterator[UserExportRecord]:
+    ) -> AsyncGenerator[UserExportRecord]:
         """Stream the user table for export. Implements `UserExportSource`.
+
+        Declared as an `AsyncGenerator` rather than the `AsyncIterator` the
+        `UserExportSource` protocol asks for — which it still satisfies, return
+        types being covariant — because closing it is load-bearing: `aclose()`
+        is what releases the server-side cursor before the session goes back to
+        the pool, and a caller holding the concrete repository needs to see
+        that it can.
 
         Three choices here are the difference between an export that streams
         and one that only looks as though it does.

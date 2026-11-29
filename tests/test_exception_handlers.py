@@ -38,7 +38,7 @@ def _make_test_app() -> FastAPI:
     test_app.add_exception_handler(AppException, app_exception_handler)  # type: ignore[arg-type]
     test_app.add_exception_handler(StarletteHTTPException, http_exception_handler)  # type: ignore[arg-type]
     test_app.add_exception_handler(RequestValidationError, validation_exception_handler)  # type: ignore[arg-type]
-    test_app.add_exception_handler(Exception, unhandled_exception_handler)  # type: ignore[arg-type]
+    test_app.add_exception_handler(Exception, unhandled_exception_handler)
 
     class Body(BaseModel):
         value: int

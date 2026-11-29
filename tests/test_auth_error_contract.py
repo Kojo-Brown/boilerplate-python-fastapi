@@ -9,7 +9,7 @@ with ``tests/test_api_client.py``, so the bucket is cleared around every test â€
 otherwise the first request here would arrive already over the 5/minute limit.
 """
 
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Iterator
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -24,7 +24,7 @@ from tests.conftest import apply_column_defaults
 
 
 @pytest.fixture(autouse=True)
-def reset_limiter() -> AsyncGenerator[None, None]:
+def reset_limiter() -> Iterator[None]:
     def _clear() -> None:
         storage = limiter._limiter
         if hasattr(storage, "storage") and hasattr(storage.storage, "reset"):

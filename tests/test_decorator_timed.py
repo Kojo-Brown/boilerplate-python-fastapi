@@ -144,7 +144,12 @@ async def test_cancellation_is_reported_as_its_own_outcome() -> None:
         await asyncio.sleep(3600)
 
     with capture_logs() as logs:
-        task = asyncio.create_task(work())
+        # `ensure_future` rather than `create_task`: `@timed` declares
+        # `Callable[P, Awaitable[R]]` for an async function — deliberately, so
+        # one decorator covers `def` and `async def` — and `create_task` wants
+        # a `Coroutine`. `ensure_future` is the API that takes an awaitable,
+        # and for a coroutine it calls `loop.create_task` itself.
+        task = asyncio.ensure_future(work())
         await started.wait()
         task.cancel()
         with pytest.raises(asyncio.CancelledError):

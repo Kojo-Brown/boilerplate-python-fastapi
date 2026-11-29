@@ -178,7 +178,7 @@ class TestPydanticIntegration:
 
     def test_the_parameters_are_enforced(self) -> None:
         with pytest.raises(ValidationError):
-            self.Model(fields={"a": object()})  # type: ignore[dict-item]
+            self.Model(fields={"a": object()})
 
     def test_serialises_as_an_ordinary_object(self) -> None:
         model = self.Model(fields={"a": "b"})

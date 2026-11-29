@@ -11,7 +11,10 @@ the reason spelled out in `src/config.py`.
 
 from __future__ import annotations
 
+from typing import cast
+
 import pytest
+from redis.asyncio import Redis
 
 from src.config import Settings
 from src.health.wiring import (
@@ -235,7 +238,10 @@ def test_the_probe_client_is_capped_and_timeout_bounded() -> None:
     `from_url` opens nothing: redis-py connects on the first command, which is
     why building this during registry construction costs no socket.
     """
-    client = _redis_client_factory("redis://localhost:6379/0", 1.5)
+    # The factory returns `SupportsPing` on purpose, so that a probe can be
+    # given a fake. This test is the exception: it is about the concrete client
+    # the factory builds, so it narrows to it rather than widening the seam.
+    client = cast(Redis, _redis_client_factory("redis://localhost:6379/0", 1.5))
 
     assert client.connection_pool.max_connections == 1
     kwargs = client.connection_pool.connection_kwargs
