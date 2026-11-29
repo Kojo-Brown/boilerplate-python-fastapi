@@ -500,7 +500,7 @@ class FailingStore:
 class TestStoreOutage:
     async def test_fail_closed_returns_503(self, key: str) -> None:
         """The default. A payments route would rather 503 than double-charge."""
-        harness = Harness(FailingStore(), IdempotencyConfig())  # type: ignore[arg-type]
+        harness = Harness(FailingStore(), IdempotencyConfig())
         async with AsyncClient(
             transport=ASGITransport(app=harness.app), base_url="http://test"
         ) as client:
@@ -513,7 +513,7 @@ class TestStoreOutage:
 
     async def test_fail_open_serves_the_request_undeduplicated(self, key: str) -> None:
         """For deployments where losing the request beats executing it twice."""
-        harness = Harness(FailingStore(), IdempotencyConfig(fail_open=True))  # type: ignore[arg-type]
+        harness = Harness(FailingStore(), IdempotencyConfig(fail_open=True))
         async with AsyncClient(
             transport=ASGITransport(app=harness.app), base_url="http://test"
         ) as client:
@@ -533,7 +533,7 @@ class TestStoreOutage:
         """
 
         class FailsOnlyOnComplete(InMemoryIdempotencyStore):
-            async def complete(self, key: str, record: object) -> None:  # type: ignore[override]
+            async def complete(self, key: str, record: object) -> None:
                 raise IdempotencyStoreUnavailableError("down")
 
         harness = Harness(FailsOnlyOnComplete(), IdempotencyConfig())
@@ -601,31 +601,30 @@ class TestAsgiEdges:
         Swallowing the `http.disconnect` would leave a handler waiting on a
         body that is never coming.
         """
-        seen: list[dict[str, object]] = []
+        seen: list[Message] = []
 
-        async def app(scope: object, receive: object, send: object) -> None:
+        async def app(scope: Scope, receive: Receive, send: Send) -> None:
             while True:
-                message = await receive()  # type: ignore[operator]
+                message = await receive()
                 seen.append(message)
                 if message["type"] == "http.disconnect":
                     break
-            await send({"type": "http.response.start", "status": 204, "headers": []})  # type: ignore[operator]
-            await send({"type": "http.response.body", "body": b""})  # type: ignore[operator]
+            await send({"type": "http.response.start", "status": 204, "headers": []})
+            await send({"type": "http.response.body", "body": b""})
 
-        middleware = IdempotencyMiddleware(app, store=InMemoryIdempotencyStore())  # type: ignore[arg-type]
-        incoming = iter(
-            [
-                {"type": "http.request", "body": b'{"partial":', "more_body": True},
-                {"type": "http.disconnect"},
-            ]
-        )
+        middleware = IdempotencyMiddleware(app, store=InMemoryIdempotencyStore())
+        queued: list[Message] = [
+            {"type": "http.request", "body": b'{"partial":', "more_body": True},
+            {"type": "http.disconnect"},
+        ]
+        incoming = iter(queued)
 
-        async def receive() -> dict[str, object]:
+        async def receive() -> Message:
             return next(incoming)
 
-        sent: list[dict[str, object]] = []
+        sent: list[Message] = []
 
-        async def send(message: dict[str, object]) -> None:
+        async def send(message: Message) -> None:
             sent.append(message)
 
         await middleware(

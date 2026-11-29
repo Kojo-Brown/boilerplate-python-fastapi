@@ -25,9 +25,10 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import AsyncGenerator
+from typing import Any, cast
 
 import pytest
-from sqlalchemy import make_url, text
+from sqlalchemy import CursorResult, make_url, text
 from sqlalchemy.exc import DBAPIError, IntegrityError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import (
     AsyncConnection,
@@ -331,7 +332,10 @@ class TestWrites:
                 result = await session.execute(
                     text("DELETE FROM users WHERE id = :id"), {"id": BETA_USER}
                 )
-                assert result.rowcount == 0
+                # `AsyncSession.execute` is declared to return `Result`;
+                # `rowcount` is on `CursorResult`, which is what a DML
+                # statement actually returns.
+                assert cast(CursorResult[Any], result).rowcount == 0
                 await session.commit()
 
         with tenant_scope(BETA):

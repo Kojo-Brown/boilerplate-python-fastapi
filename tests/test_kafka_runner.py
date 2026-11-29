@@ -30,7 +30,7 @@ from src.kafka.base import (
     RetryAfter,
     utc_now,
 )
-from src.kafka.runner import ConsumerConfig, ConsumerRunner
+from src.kafka.runner import ConsumerConfig, ConsumerRunner, MessageHandler
 
 P0 = Partition(topic="t", number=0)
 P1 = Partition(topic="t", number=1)
@@ -112,7 +112,11 @@ class RecordingHandler:
 
 def a_runner(
     source: FakeSource,
-    handler: RecordingHandler,
+    # What `ConsumerRunner` itself asks for, and all `a_runner` does with it is
+    # forward it. Naming `RecordingHandler` here excluded the other fakes in
+    # this file — `DeferringHandler` below is structurally the same thing — so
+    # every call that used one was silenced at the call site instead.
+    handler: MessageHandler,
     *,
     config: ConsumerConfig | None = None,
     sleeps: list[float] | None = None,
@@ -519,13 +523,13 @@ class TestARecordThatIsNotDueYet:
         source = FakeSource([[a_message(P0, 0)]])
         handler = DeferringHandler(defer={(P0, 0): 125.0})
 
-        result = await a_runner(source, handler).consume_once()  # type: ignore[arg-type]
+        result = await a_runner(source, handler).consume_once()
 
         assert (result.delivered, result.failed, result.deferred) == (0, 0, 1)
 
     async def test_it_does_not_count_towards_a_partitions_backoff(self) -> None:
         source = FakeSource([[a_message(P0, 0)], [a_message(P0, 0)]])
-        runner = a_runner(source, DeferringHandler(defer={(P0, 0): 30.0}))  # type: ignore[arg-type]
+        runner = a_runner(source, DeferringHandler(defer={(P0, 0): 30.0}))
 
         await runner.consume_once()
         await runner.consume_once()
@@ -538,7 +542,7 @@ class TestARecordThatIsNotDueYet:
 
         result = await a_runner(
             source, DeferringHandler(defer={(P0, 0): 125.0})
-        ).consume_once()  # type: ignore[arg-type]
+        ).consume_once()
 
         assert result.defer_delay == 125.0
         assert result.retry_delay == 0.0
@@ -547,7 +551,7 @@ class TestARecordThatIsNotDueYet:
     async def test_the_record_is_seeked_back_so_it_returns(self) -> None:
         source = FakeSource([[a_message(P0, 0)]])
 
-        await a_runner(source, DeferringHandler(defer={(P0, 0): 30.0})).consume_once()  # type: ignore[arg-type]
+        await a_runner(source, DeferringHandler(defer={(P0, 0): 30.0})).consume_once()
 
         assert source.seeks == [(P0, 0)]
         assert source.commits == []
@@ -559,7 +563,7 @@ class TestARecordThatIsNotDueYet:
         source = FakeSource([[a_message(P0, 0), a_message(P0, 1), a_message(P0, 2)]])
         handler = DeferringHandler(defer={(P0, 0): 30.0})
 
-        await a_runner(source, handler).consume_once()  # type: ignore[arg-type]
+        await a_runner(source, handler).consume_once()
 
         assert [message.offset for message in handler.seen] == [0]
 
@@ -567,7 +571,7 @@ class TestARecordThatIsNotDueYet:
         source = FakeSource([[a_message(P0, 0), a_message(P1, 0)]])
         handler = DeferringHandler(defer={(P0, 0): 30.0})
 
-        result = await a_runner(source, handler).consume_once()  # type: ignore[arg-type]
+        result = await a_runner(source, handler).consume_once()
 
         assert result.delivered == 1
         assert source.commits == [{P1: 1}]
@@ -585,7 +589,7 @@ class TestHowLongTheLoopWaits:
         source = FakeSource([[a_message(P0, 0), a_message(P1, 0)]])
         handler = DeferringHandler(defer={(P0, 0): 300.0, (P1, 0): 5.0})
 
-        result = await a_runner(source, handler).consume_once()  # type: ignore[arg-type]
+        result = await a_runner(source, handler).consume_once()
 
         assert result.defer_delay == 5.0
 
@@ -593,7 +597,7 @@ class TestHowLongTheLoopWaits:
         source = FakeSource([[a_message(P0, 0), a_message(P1, 0)]])
         handler = DeferringHandler(defer={(P1, 0): 300.0}, fail_on={(P0, 0)})
 
-        result = await a_runner(source, handler).consume_once()  # type: ignore[arg-type]
+        result = await a_runner(source, handler).consume_once()
 
         assert (result.retry_delay, result.defer_delay) == (1.0, 300.0)
         assert result.wait == 1.0
@@ -601,7 +605,7 @@ class TestHowLongTheLoopWaits:
     async def test_a_healthy_batch_still_waits_for_nothing(self) -> None:
         source = FakeSource([[a_message(P0, 0)]])
 
-        result = await a_runner(source, DeferringHandler()).consume_once()  # type: ignore[arg-type]
+        result = await a_runner(source, DeferringHandler()).consume_once()
 
         assert result.wait == 0.0
 
@@ -611,7 +615,7 @@ class TestHowLongTheLoopWaits:
         runner = a_runner(
             source,
             DeferringHandler(defer={(P0, 0): 42.0}),
-            sleeps=sleeps,  # type: ignore[arg-type]
+            sleeps=sleeps,
         )
 
         runner.start()

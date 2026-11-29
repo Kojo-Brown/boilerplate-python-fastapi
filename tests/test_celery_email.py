@@ -31,7 +31,7 @@ def test_deliver_email_sync_logs_without_raising() -> None:
 
 def test_send_welcome_email_task_returns_sent() -> None:
     with patch("src.tasks.celery_email._deliver_email_sync"):
-        result = send_welcome_email_task.apply(args=["user@example.com"])
+        result = send_welcome_email_task.apply(args=("user@example.com",))
     assert result.get() == {"status": "sent", "to": "user@example.com"}
 
 
@@ -42,7 +42,7 @@ def test_send_welcome_email_task_uses_email_as_name_when_no_username() -> None:
         captured.append(msg)
 
     with patch("src.tasks.celery_email._deliver_email_sync", side_effect=fake_deliver):
-        send_welcome_email_task.apply(args=["user@example.com"])
+        send_welcome_email_task.apply(args=("user@example.com",))
 
     assert len(captured) == 1
     msg = captured[0]
@@ -59,7 +59,7 @@ def test_send_welcome_email_task_uses_provided_username() -> None:
 
     with patch("src.tasks.celery_email._deliver_email_sync", side_effect=fake_deliver):
         send_welcome_email_task.apply(
-            args=["user@example.com"], kwargs={"username": "Alice"}
+            args=("user@example.com",), kwargs={"username": "Alice"}
         )
 
     msg = captured[0]
@@ -75,7 +75,7 @@ def test_send_welcome_email_task_html_body_not_none() -> None:
         captured.append(msg)
 
     with patch("src.tasks.celery_email._deliver_email_sync", side_effect=fake_deliver):
-        send_welcome_email_task.apply(args=["user@example.com"])
+        send_welcome_email_task.apply(args=("user@example.com",))
 
     assert captured[0].html_body is not None
 
@@ -88,7 +88,7 @@ def test_send_welcome_email_task_html_body_not_none() -> None:
 def test_send_password_reset_email_task_returns_sent() -> None:
     with patch("src.tasks.celery_email._deliver_email_sync"):
         result = send_password_reset_email_task.apply(
-            args=["user@example.com", "tok-abc123"]
+            args=("user@example.com", "tok-abc123")
         )
     assert result.get() == {"status": "sent", "to": "user@example.com"}
 
@@ -100,7 +100,7 @@ def test_send_password_reset_email_task_includes_token() -> None:
         captured.append(msg)
 
     with patch("src.tasks.celery_email._deliver_email_sync", side_effect=fake_deliver):
-        send_password_reset_email_task.apply(args=["user@example.com", "tok-abc123"])
+        send_password_reset_email_task.apply(args=("user@example.com", "tok-abc123"))
 
     msg = captured[0]
     assert msg.to == "user@example.com"
@@ -117,7 +117,7 @@ def test_send_password_reset_email_task_html_body_not_none() -> None:
         captured.append(msg)
 
     with patch("src.tasks.celery_email._deliver_email_sync", side_effect=fake_deliver):
-        send_password_reset_email_task.apply(args=["user@example.com", "tok-abc123"])
+        send_password_reset_email_task.apply(args=("user@example.com", "tok-abc123"))
 
     assert captured[0].html_body is not None
 
@@ -137,7 +137,7 @@ def test_send_welcome_email_task_retries_on_delivery_error() -> None:
         side_effect=RuntimeError("smtp down"),
     ):
         with pytest.raises(Retry) as exc_info:
-            send_welcome_email_task.apply(args=["user@example.com"])
+            send_welcome_email_task.apply(args=("user@example.com",))
 
     cause = exc_info.value.exc
     assert isinstance(cause, RuntimeError)
@@ -150,7 +150,7 @@ def test_send_password_reset_email_task_retries_on_delivery_error() -> None:
         side_effect=RuntimeError("smtp down"),
     ):
         with pytest.raises(Retry) as exc_info:
-            send_password_reset_email_task.apply(args=["user@example.com", "tok-x"])
+            send_password_reset_email_task.apply(args=("user@example.com", "tok-x"))
 
     cause = exc_info.value.exc
     assert isinstance(cause, RuntimeError)
@@ -160,7 +160,12 @@ def test_send_password_reset_email_task_retries_on_delivery_error() -> None:
 def test_email_tasks_are_configured_to_retry() -> None:
     for task in (send_welcome_email_task, send_password_reset_email_task):
         assert task.max_retries == 3
-        assert task.retry_backoff is True
+        # `retry_backoff` is not part of `Task`'s declared surface: Celery
+        # applies the decorator's options with `setattr` when it builds the
+        # task class, so it exists at runtime and mypy cannot see it. Read
+        # through `getattr` with no default, which still raises if the option
+        # stopped being applied — the assertion is unchanged in strength.
+        assert getattr(task, "retry_backoff") is True  # noqa: B009
 
 
 # ---------------------------------------------------------------------------

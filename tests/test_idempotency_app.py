@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import AsyncGenerator, Iterator
+from typing import cast
 
 import pytest
 from httpx import AsyncClient
@@ -23,7 +24,7 @@ from src.idempotency.factory import get_idempotency_store
 from src.idempotency.memory import InMemoryIdempotencyStore
 from src.limiter import limiter
 from src.main import app
-from src.middleware.idempotency import IdempotencyMiddleware
+from src.middleware.idempotency import IdempotencyConfig, IdempotencyMiddleware
 from src.middleware.request_id import REQUEST_ID_HEADER, RequestIDMiddleware
 from tests.fakes import InMemoryUserStore
 
@@ -53,7 +54,12 @@ def key() -> str:
 
 
 def _middleware_classes() -> list[type]:
-    return [entry.cls for entry in app.user_middleware]
+    # Starlette types `Middleware.cls` as a factory protocol, because a
+    # middleware may be any callable returning an ASGI app. Everything this
+    # application installs is a class, and a class is what the membership and
+    # ordering assertions below compare, so narrow it here rather than
+    # loosening their types.
+    return [cast(type, entry.cls) for entry in app.user_middleware]
 
 
 class TestWiring:
@@ -73,10 +79,16 @@ class TestWiring:
 
     def test_it_is_configured_from_settings(self) -> None:
         entry = next(
-            entry for entry in app.user_middleware if entry.cls is IdempotencyMiddleware
+            entry
+            for entry in app.user_middleware
+            if cast(type, entry.cls) is IdempotencyMiddleware
         )
         config = entry.kwargs["config"]
 
+        # `Middleware.kwargs` values are `object`; asserting the type is both
+        # what narrows it and one more thing this test now establishes — that
+        # what was installed is a config object at all.
+        assert isinstance(config, IdempotencyConfig)
         assert config.enabled is settings.IDEMPOTENCY_ENABLED
         assert config.fail_open is settings.IDEMPOTENCY_FAIL_OPEN
         assert config.max_request_body_bytes == settings.IDEMPOTENCY_MAX_BODY_BYTES

@@ -14,6 +14,7 @@ from typing import Any
 import pytest
 from starlette.requests import ClientDisconnect
 from starlette.responses import StreamingResponse
+from starlette.types import Message
 
 from src.streaming.response import NDJSON_MEDIA_TYPE, NDJSONStreamingResponse
 
@@ -38,11 +39,11 @@ class _Recorder:
     """Collects ASGI messages, optionally failing at the nth body chunk."""
 
     def __init__(self, fail_after: int | None = None) -> None:
-        self.messages: list[dict[str, Any]] = []
+        self.messages: list[Message] = []
         self._fail_after = fail_after
         self._bodies = 0
 
-    async def __call__(self, message: dict[str, Any]) -> None:
+    async def __call__(self, message: Message) -> None:
         if message["type"] == "http.response.body":
             self._bodies += 1
             if self._fail_after is not None and self._bodies > self._fail_after:

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import inspect
+from collections.abc import Callable
 
 import pytest
 
@@ -335,16 +336,19 @@ def test_signature_key_rejects_unhashable_bound_arguments() -> None:
         build(([1, 2],), {})
 
 
+# Each case is a call rather than a `**kwargs` dict, so that every one of them
+# is checked against `cached`'s real signature: as a dict of `int` it could not
+# be, and a misspelled option would have read as this test passing.
 @pytest.mark.parametrize(
-    ("kwargs", "message"),
+    ("decorate", "message"),
     [
-        ({"ttl": 0}, "ttl"),
-        ({"ttl": -1}, "ttl"),
-        ({"ttl": 60, "maxsize": 0}, "maxsize"),
+        (lambda: cached(ttl=0), "ttl"),
+        (lambda: cached(ttl=-1), "ttl"),
+        (lambda: cached(ttl=60, maxsize=0), "maxsize"),
     ],
 )
 def test_an_unusable_cache_is_rejected_at_decoration(
-    kwargs: dict[str, int], message: str
+    decorate: Callable[[], object], message: str
 ) -> None:
     with pytest.raises(ValueError, match=message):
-        cached(**kwargs)
+        decorate()

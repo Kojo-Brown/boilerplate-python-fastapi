@@ -19,7 +19,7 @@ from src.models.user import User
 _fake = Faker()
 
 
-class UserFactory(factory.Factory):
+class UserFactory(factory.Factory[User]):
     class Meta:
         model = User
 
@@ -70,7 +70,7 @@ class AdminUserFactory(UserFactory):
     role = "admin"
 
 
-class RefreshTokenFactory(factory.Factory):
+class RefreshTokenFactory(factory.Factory[RefreshToken]):
     class Meta:
         model = RefreshToken
 

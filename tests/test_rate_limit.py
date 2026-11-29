@@ -1,4 +1,5 @@
 import os
+from collections.abc import AsyncIterator, Iterator
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -13,12 +14,12 @@ from tests.conftest import apply_column_defaults  # noqa: E402
 
 
 @pytest.fixture(autouse=True)
-def reset_limiter() -> None:
+def reset_limiter() -> Iterator[None]:
     """Clear the in-memory rate limit storage between tests."""
     storage = limiter._limiter
     if hasattr(storage, "storage") and hasattr(storage.storage, "reset"):
         storage.storage.reset()
-    yield  # type: ignore[misc]
+    yield
 
 
 @pytest.fixture
@@ -52,16 +53,16 @@ def mock_db() -> AsyncMock:
 
 
 @pytest.fixture
-async def async_client(mock_db: AsyncMock) -> AsyncClient:
-    async def override_get_db() -> AsyncMock:
-        yield mock_db  # type: ignore[misc]
+async def async_client(mock_db: AsyncMock) -> AsyncIterator[AsyncClient]:
+    async def override_get_db() -> AsyncIterator[AsyncMock]:
+        yield mock_db
 
     app.dependency_overrides[get_db] = override_get_db
 
     async with AsyncClient(
         transport=ASGITransport(app=app), base_url="http://test"
     ) as client:
-        yield client  # type: ignore[misc]
+        yield client
 
     app.dependency_overrides.clear()
 
